@@ -68,6 +68,38 @@ const T={
    const a=Math.max(1,+$('#p1').value),b=Math.min(n,+$('#p2').value);if(a>b)throw Error('Invalid page range (PDF has '+n+' pages)');
    const d=await PDFLib.PDFDocument.create();(await d.copyPages(s,Array.from({length:b-a+1},(_,i)=>a-1+i))).forEach(p=>d.addPage(p));
    return [{name:base(fs[0].name)+'-p'+a+'-'+b+'.pdf',blob:new Blob([await d.save()],{type:'application/pdf'})}]}},
+ compresspdf:{n:'Compress PDF',d:'Shrink PDF file size in your browser.',a:'application/pdf',m:1,
+  o:'<label>Compression<select id="cl"><option value="0.72|1600" selected>Recommended – good quality, much smaller<option value="0.5|1200">Strong – smallest file<option value="0.85|2200">Light – best quality</select></label>',
+  run:async fs=>{const [q,maxDim]=$('#cl').value.split('|').map(Number);const out=[];let kept=0;
+   for(const f of fs){const buf=await f.arrayBuffer();const d=await PDFLib.PDFDocument.load(buf);
+    for(const [,obj] of d.context.enumerateIndirectObjects()){
+     if(!obj||!obj.dict||!obj.getContents)continue;
+     const sub=obj.dict.get(PDFLib.PDFName.of('Subtype'));
+     if(!sub||sub.toString()!=='/Image')continue;
+     const filter=obj.dict.get(PDFLib.PDFName.of('Filter'));
+     if(!filter||filter.toString()!=='/DCTDecode')continue;
+     if(obj.dict.get(PDFLib.PDFName.of('SMask')))continue;
+     const cs=obj.dict.get(PDFLib.PDFName.of('ColorSpace'));
+     if(cs&&!/DeviceRGB|DeviceGray/.test(cs.toString()))continue;
+     try{const bmp=await createImageBitmap(new Blob([obj.getContents()],{type:'image/jpeg'}));
+      const sc=Math.min(1,maxDim/Math.max(bmp.width,bmp.height));
+      const c=document.createElement('canvas');c.width=Math.max(1,Math.round(bmp.width*sc));c.height=Math.max(1,Math.round(bmp.height*sc));
+      const x=c.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,c.width,c.height);x.drawImage(bmp,0,0,c.width,c.height);
+      const blob=await new Promise(r=>c.toBlob(r,'image/jpeg',q));
+      if(blob&&blob.size<obj.getContents().length){
+       obj.contents=new Uint8Array(await blob.arrayBuffer());
+       obj.dict.set(PDFLib.PDFName.of('Width'),PDFLib.PDFNumber.of(c.width));
+       obj.dict.set(PDFLib.PDFName.of('Height'),PDFLib.PDFNumber.of(c.height));
+       obj.dict.set(PDFLib.PDFName.of('Length'),PDFLib.PDFNumber.of(blob.size));
+       obj.dict.set(PDFLib.PDFName.of('ColorSpace'),PDFLib.PDFName.of('DeviceRGB'));
+       obj.dict.set(PDFLib.PDFName.of('BitsPerComponent'),PDFLib.PDFNumber.of(8));
+       obj.dict.delete(PDFLib.PDFName.of('DecodeParms'));obj.dict.delete(PDFLib.PDFName.of('Decode'));
+      }}catch(_){}}
+    const bytes=await d.save({useObjectStreams:true});
+    if(bytes.length<f.size)out.push({name:base(f.name)+'-compressed.pdf',blob:new Blob([bytes],{type:'application/pdf'})});
+    else{kept++;out.push({name:f.name,blob:f})}}
+   if(kept)out.note=kept+' file(s) were already as small as this tool can make them, so the original was kept.';
+   return out}},
  mp3:{n:'Video to MP3',d:'Extract MP3 audio from video files.',a:'video/*,audio/*,.mp4,.m4v,.mov,.mkv,.avi,.webm,.flv,.wmv,.3gp,.mpg,.mpeg,.m4a,.aac,.wav,.ogg,.opus,.flac',m:1,
   o:'<label>Bitrate (quality)<select id="br"><option value="64">64 kbps – small file<option value="128">128 kbps – standard<option value="192" selected>192 kbps – high<option value="320">320 kbps – best</select></label>',
   run:fs=>aconv(fs,'mp3','audio/mpeg',(inn,o)=>['-i',inn,'-vn','-map','a:0?','-map_metadata','-1','-c:a','libmp3lame','-b:a',$('#br').value+'k','-ar','44100',o])},
