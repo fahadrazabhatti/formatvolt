@@ -1,0 +1,14 @@
+Third-party software used by FormatVolt's audio tools
+=====================================================
+@ffmpeg/ffmpeg 0.12.15  - MIT License - https://github.com/ffmpegwasm/ffmpeg.wasm
+@ffmpeg/core   0.12.10  - GPL-2.0-or-later (FFmpeg compiled to WebAssembly with libmp3lame, libx264 and other libraries)
+                          Source code and build scripts: https://github.com/ffmpegwasm/ffmpeg.wasm
+                          FFmpeg: https://ffmpeg.org  (LGPL/GPL)  LAME MP3 encoder: https://lame.sourceforge.io (LGPL)
+
+The WebAssembly binary is unmodified and is served split into two parts
+(ffmpeg-core.part1.bin + ffmpeg-core.part2.bin) only to stay under the
+25 MB per-file limit of Cloudflare Pages. It is rejoined in the browser.
+It runs entirely on the visitor's device; no files are uploaded.
+
+
+QR code generator: qrcode-generator 2.0.4 by Kazuhiko Arase - MIT License - https://github.com/kazuhikoarase/qrcode-generator (file: /assets/vendor/qrcode.js)
